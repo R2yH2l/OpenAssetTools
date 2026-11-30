@@ -13,6 +13,7 @@
 #include "Localize/LocalizeDumperT6.h"
 #include "Maps/AddonMapEntsDumperT6.h"
 #include "Maps/ClipMapDumperT6.h"
+#include "Maps/GfxWorldDumperT6.h"
 #include "Maps/GfxWorldProbeDumperT6.h"
 #include "PhysConstraints/PhysConstraintsInfoStringDumperT6.h"
 #include "PhysPreset/PhysPresetInfoStringDumperT6.h"
@@ -57,6 +58,7 @@ void ObjWriter::RegisterAssetDumpers(AssetDumpingContext& context)
     // REGISTER_DUMPER(AssetDumperGameWorldSp, m_game_world_sp)
     // REGISTER_DUMPER(AssetDumperGameWorldMp, m_game_world_mp)
     RegisterAssetDumper(std::make_unique<map_ents::DumperT6>());
+    RegisterAssetDumper(std::make_unique<gfx_world::DumperT6>());
     RegisterAssetDumper(std::make_unique<gfx_world::ProbeDumperT6>());
     RegisterAssetDumper(std::make_unique<light_def::DumperT6>());
     RegisterAssetDumper(std::make_unique<font::JsonDumperT6>());

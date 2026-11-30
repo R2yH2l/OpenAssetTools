@@ -19,6 +19,8 @@ namespace world_glb
         std::vector<float> positions;
         // Optional, same count as positions
         std::vector<float> normals;
+        // Optional, u,v pairs per vertex
+        std::vector<float> uvs;
         // Counter-clockwise when looking at the front face, in game space
         std::vector<uint32_t> indices;
     };

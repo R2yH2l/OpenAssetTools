@@ -59,10 +59,13 @@ namespace
 
         size_t AppendIndices(const std::vector<uint32_t>& indices)
         {
-            const auto offset = m_data.size();
-            m_data.resize(offset + indices.size() * sizeof(uint32_t));
-            std::memcpy(&m_data[offset], indices.data(), indices.size() * sizeof(uint32_t));
-            return offset;
+            return AppendRaw(indices.data(), indices.size() * sizeof(uint32_t));
+        }
+
+        // UVs need no conversion: D3D and glTF both put the texture origin at the top left.
+        size_t AppendVec2(const std::vector<float>& values)
+        {
+            return AppendRaw(values.data(), values.size() * sizeof(float));
         }
 
         [[nodiscard]] const std::vector<uint8_t>& Data() const
@@ -71,6 +74,15 @@ namespace
         }
 
     private:
+        size_t AppendRaw(const void* data, const size_t size)
+        {
+            const auto offset = m_data.size();
+            m_data.resize(offset + size);
+            if (size > 0)
+                std::memcpy(&m_data[offset], data, size);
+            return offset;
+        }
+
         std::vector<uint8_t> m_data;
     };
 
@@ -139,6 +151,18 @@ namespace world_glb
                     {"type", "VEC3"},
                 });
                 attributes["NORMAL"] = accessors.size() - 1;
+            }
+
+            if (mesh.uvs.size() == vertexCount * 2)
+            {
+                const auto uvOffset = buffer.AppendVec2(mesh.uvs);
+                accessors.push_back({
+                    {"bufferView", addView(uvOffset, vertexCount * 8, TARGET_ARRAY_BUFFER)},
+                    {"componentType", COMPONENT_FLOAT},
+                    {"count", vertexCount},
+                    {"type", "VEC2"},
+                });
+                attributes["TEXCOORD_0"] = accessors.size() - 1;
             }
 
             const auto indexOffset = buffer.AppendIndices(mesh.indices);
