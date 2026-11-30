@@ -12,6 +12,8 @@
 #include "LightDef/LightDefDumperT6.h"
 #include "Localize/LocalizeDumperT6.h"
 #include "Maps/AddonMapEntsDumperT6.h"
+#include "Maps/ClipMapDumperT6.h"
+#include "Maps/GfxWorldProbeDumperT6.h"
 #include "PhysConstraints/PhysConstraintsInfoStringDumperT6.h"
 #include "PhysPreset/PhysPresetInfoStringDumperT6.h"
 #include "Qdb/QdbDumperT6.h"
@@ -49,12 +51,13 @@ void ObjWriter::RegisterAssetDumpers(AssetDumpingContext& context)
     RegisterAssetDumper(std::make_unique<image::DumperT6>());
     RegisterAssetDumper(std::make_unique<sound::SndBankDumperT6>());
     // REGISTER_DUMPER(AssetDumperSndPatch, m_sound_patch)
-    // REGISTER_DUMPER(AssetDumperClipMap, m_clip_map)
+    RegisterAssetDumper(std::make_unique<clip_map::DumperT6>());
+    RegisterAssetDumper(std::make_unique<clip_map::PvsDumperT6>());
     // REGISTER_DUMPER(AssetDumperComWorld, m_com_world)
     // REGISTER_DUMPER(AssetDumperGameWorldSp, m_game_world_sp)
     // REGISTER_DUMPER(AssetDumperGameWorldMp, m_game_world_mp)
     RegisterAssetDumper(std::make_unique<map_ents::DumperT6>());
-    // REGISTER_DUMPER(AssetDumperGfxWorld, m_gfx_world)
+    RegisterAssetDumper(std::make_unique<gfx_world::ProbeDumperT6>());
     RegisterAssetDumper(std::make_unique<light_def::DumperT6>());
     RegisterAssetDumper(std::make_unique<font::JsonDumperT6>());
     RegisterAssetDumper(font_icon::CreateDumperT6());
