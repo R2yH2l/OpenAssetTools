@@ -173,6 +173,12 @@ namespace
         cm->constraints[0].distance = 0.1f;
         cm->constraints[0].rope_index = 3;
         cm->max_ropes = 2;
+        cm->dynEntCount[2] = 3; // runtime-only lists, like zm_transit's
+        cm->dynEntCount[3] = 1;
+        cm->dynEntServerList[0] = memory.Alloc<DynEntityServer>(3);
+        cm->dynEntServerList[1] = memory.Alloc<DynEntityServer>(1);
+        cm->dynEntCollList[2] = memory.Alloc<DynEntityColl>(3);
+        cm->dynEntCollList[3] = memory.Alloc<DynEntityColl>(1);
         cm->checksum = 0x12345678;
         return cm;
     }
@@ -220,6 +226,11 @@ namespace
         REQUIRE(loaded->box_brush == &info.brushes[0]);
         REQUIRE(loaded->cmodels[0].info == &loaded->info);
         REQUIRE(loaded->ropes != nullptr);
+        REQUIRE(loaded->dynEntCount[2] == 3);
+        REQUIRE(loaded->dynEntCount[3] == 1);
+        REQUIRE(loaded->dynEntServerList[0] != nullptr); // runtime lists are allocated with the stored counts
+        REQUIRE(loaded->dynEntCollList[3] != nullptr);
+        REQUIRE(loaded->dynEntCollList[0] == nullptr);
         REQUIRE(loaded->staticModelList[0].xmodel != nullptr);
         REQUIRE(loaded->constraints[0].target_bone1 == "tag_origin"s);
 

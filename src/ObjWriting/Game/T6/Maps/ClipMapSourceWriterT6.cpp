@@ -279,8 +279,13 @@ namespace clip_map
 {
     void WriteClipMapSourceT6(std::ostream& stream, const clipMap_t& clipMap)
     {
-        if (clipMap.originalDynEntCount != 0 || clipMap.dynEntCount[0] || clipMap.dynEntCount[1] || clipMap.dynEntCount[2] || clipMap.dynEntCount[3])
-            throw std::runtime_error("clipMaps with dynamic entities are not supported yet");
+        // Only lists 0 and 1 have definitions stored in the zone; lists 2 and 3 are runtime only.
+        if (clipMap.dynEntCount[0] || clipMap.dynEntCount[1])
+            throw std::runtime_error(std::format("clipMaps with dynamic entity definitions are not supported yet (counts {} {} {} {})",
+                                                 clipMap.dynEntCount[0],
+                                                 clipMap.dynEntCount[1],
+                                                 clipMap.dynEntCount[2],
+                                                 clipMap.dynEntCount[3]));
 
         // The inline ClipInfo is canonical; pInfo normally points at it or at a copy of it.
         const auto useInline = clipMap.info.numBrushes > 0 || clipMap.info.planeCount > 0 || !clipMap.pInfo;
@@ -381,6 +386,15 @@ namespace clip_map
         for (auto i = 0; i < clipMap.num_constraints; i++)
             constraints.push_back(DumpConstraint(clipMap.constraints[i]));
         root["constraints"] = constraints;
+        root["originalDynEntCount"] = clipMap.originalDynEntCount;
+        root["dynEntCount"] = {clipMap.dynEntCount[0], clipMap.dynEntCount[1], clipMap.dynEntCount[2], clipMap.dynEntCount[3]};
+        // Informational: whether the runtime dynEnt lists were allocated in the source zone (server 0-1, coll 0-3).
+        root["dynEntRuntimeListsAllocated"] = {clipMap.dynEntServerList[0] != nullptr,
+                                               clipMap.dynEntServerList[1] != nullptr,
+                                               clipMap.dynEntCollList[0] != nullptr,
+                                               clipMap.dynEntCollList[1] != nullptr,
+                                               clipMap.dynEntCollList[2] != nullptr,
+                                               clipMap.dynEntCollList[3] != nullptr};
         root["max_ropes"] = clipMap.max_ropes;
         root["checksum"] = clipMap.checksum;
 

@@ -125,6 +125,32 @@ namespace
             for (auto i = 0; i < cm.num_constraints; i++)
                 ReadConstraint(constraints[i], cm.constraints[i]);
 
+            // Dynamic entities: only lists 0 and 1 carry definitions in the zone; lists 2 and 3 only size runtime memory.
+            cm.originalDynEntCount = root.at("originalDynEntCount").get<uint16_t>();
+            const auto& dynEntCount = root.at("dynEntCount");
+            for (auto i = 0; i < 4; i++)
+                cm.dynEntCount[i] = dynEntCount.at(i).get<uint16_t>();
+            if (cm.dynEntCount[0] || cm.dynEntCount[1])
+                throw std::runtime_error("dynamic entity definitions are not supported yet");
+            // The server/coll lists only hold runtime state. Allocate them empty, exactly where the source zone had them
+            // (recorded by the dumper), or wherever their count is non-zero for files without that record.
+            bool allocated[6]{
+                cm.dynEntCount[2] > 0, cm.dynEntCount[3] > 0, cm.dynEntCount[0] > 0, cm.dynEntCount[1] > 0, cm.dynEntCount[2] > 0, cm.dynEntCount[3] > 0};
+            if (root.contains("dynEntRuntimeListsAllocated"))
+            {
+                for (auto i = 0; i < 6; i++)
+                    allocated[i] = root.at("dynEntRuntimeListsAllocated").at(i).get<bool>();
+            }
+            if (allocated[0])
+                cm.dynEntServerList[0] = m_memory.Alloc<DynEntityServer>(std::max<size_t>(cm.dynEntCount[2], 1));
+            if (allocated[1])
+                cm.dynEntServerList[1] = m_memory.Alloc<DynEntityServer>(std::max<size_t>(cm.dynEntCount[3], 1));
+            for (auto i = 0; i < 4; i++)
+            {
+                if (allocated[2 + i])
+                    cm.dynEntCollList[i] = m_memory.Alloc<DynEntityColl>(std::max<size_t>(cm.dynEntCount[i], 1));
+            }
+
             // Ropes live in runtime memory; only their number is stored.
             cm.max_ropes = root.at("max_ropes").get<int>();
             cm.ropes = Alloc<rope_t>(cm.max_ropes);
