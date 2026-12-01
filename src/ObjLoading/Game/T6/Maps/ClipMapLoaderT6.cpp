@@ -222,8 +222,10 @@ namespace
             return &array[index];
         }
 
-        template<typename AssetDef> typename AssetDef::Type* Dependency(const std::string& name)
+        template<typename AssetDef> typename AssetDef::Type* Dependency(const std::string& rawName)
         {
+            // Tolerate OAT's ",name" reference marker from older dumps.
+            const auto name = !rawName.empty() && rawName[0] == ',' ? rawName.substr(1) : rawName;
             auto* info = m_context.template LoadDependency<AssetDef>(name);
             if (!info)
                 throw std::runtime_error(std::format("could not load dependency \"{}\"", name));

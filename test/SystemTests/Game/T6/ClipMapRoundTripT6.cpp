@@ -225,9 +225,13 @@ namespace
         MemoryManager memory;
         Zone sourceZone("source", 0, GameId::T6, GamePlatform::PC);
         const auto deps = AddDependencies(sourceZone, memory);
+        // In the source zone the model is only referenced, which OAT names ",prop"; the dump must write "prop".
+        deps.model->name = memory.Dup(",prop");
         const auto doorName = sourceZone.m_script_strings.AddOrGetScriptString("door1");
         const auto* original = GivenClipMap(memory, deps, doorName);
         const auto firstDump = DumpSource(*original, sourceZone);
+        REQUIRE(firstDump.find("\"xmodel\":\"prop\"") != std::string::npos);
+        REQUIRE(firstDump.find("\",prop\"") == std::string::npos);
 
         Zone loadZone("load", 0, GameId::T6, GamePlatform::PC);
         AddDependencies(loadZone, memory);

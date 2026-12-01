@@ -261,9 +261,17 @@ namespace
         return out;
     }
 
+    // Assets this zone only references (they live in another zone) are named ",name" in OAT; write the plain name.
+    ordered_json AssetName(const char* name)
+    {
+        if (!name)
+            return nullptr;
+        return ordered_json(name[0] == ',' ? name + 1 : name);
+    }
+
     template<typename T> ordered_json NameOf(const T* asset)
     {
-        return asset && asset->name ? ordered_json(asset->name) : ordered_json();
+        return asset ? AssetName(asset->name) : ordered_json();
     }
 
     ordered_json ScriptString(const uint16_t value, const ZoneScriptStrings* scriptStrings)
@@ -320,35 +328,35 @@ namespace
             centities.push_back(e);
 
         return {
-            {"targetname",         c.targetname                                                                              },
-            {"type",               static_cast<int>(c.type)                                                                  },
-            {"attach_point_type1", static_cast<int>(c.attach_point_type1)                                                    },
-            {"target_index1",      c.target_index1                                                                           },
-            {"target_ent1",        c.target_ent1                                                                             },
-            {"target_bone1",       c.target_bone1 ? ordered_json(c.target_bone1) : ordered_json()                            },
-            {"attach_point_type2", static_cast<int>(c.attach_point_type2)                                                    },
-            {"target_index2",      c.target_index2                                                                           },
-            {"target_ent2",        c.target_ent2                                                                             },
-            {"target_bone2",       c.target_bone2 ? ordered_json(c.target_bone2) : ordered_json()                            },
-            {"offset",             Vec3(c.offset)                                                                            },
-            {"pos",                Vec3(c.pos)                                                                               },
-            {"pos2",               Vec3(c.pos2)                                                                              },
-            {"dir",                Vec3(c.dir)                                                                               },
-            {"flags",              c.flags                                                                                   },
-            {"timeout",            c.timeout                                                                                 },
-            {"min_health",         c.min_health                                                                              },
-            {"max_health",         c.max_health                                                                              },
-            {"distance",           c.distance                                                                                },
-            {"damp",               c.damp                                                                                    },
-            {"power",              c.power                                                                                   },
-            {"scale",              Vec3(c.scale)                                                                             },
-            {"spin_scale",         c.spin_scale                                                                              },
-            {"minAngle",           c.minAngle                                                                                },
-            {"maxAngle",           c.maxAngle                                                                                },
-            {"material",           c.material && c.material->info.name ? ordered_json(c.material->info.name) : ordered_json()},
-            {"constraintHandle",   c.constraintHandle                                                                        },
-            {"rope_index",         c.rope_index                                                                              },
-            {"centity_num",        centities                                                                                 },
+            {"targetname",         c.targetname                                                  },
+            {"type",               static_cast<int>(c.type)                                      },
+            {"attach_point_type1", static_cast<int>(c.attach_point_type1)                        },
+            {"target_index1",      c.target_index1                                               },
+            {"target_ent1",        c.target_ent1                                                 },
+            {"target_bone1",       c.target_bone1 ? ordered_json(c.target_bone1) : ordered_json()},
+            {"attach_point_type2", static_cast<int>(c.attach_point_type2)                        },
+            {"target_index2",      c.target_index2                                               },
+            {"target_ent2",        c.target_ent2                                                 },
+            {"target_bone2",       c.target_bone2 ? ordered_json(c.target_bone2) : ordered_json()},
+            {"offset",             Vec3(c.offset)                                                },
+            {"pos",                Vec3(c.pos)                                                   },
+            {"pos2",               Vec3(c.pos2)                                                  },
+            {"dir",                Vec3(c.dir)                                                   },
+            {"flags",              c.flags                                                       },
+            {"timeout",            c.timeout                                                     },
+            {"min_health",         c.min_health                                                  },
+            {"max_health",         c.max_health                                                  },
+            {"distance",           c.distance                                                    },
+            {"damp",               c.damp                                                        },
+            {"power",              c.power                                                       },
+            {"scale",              Vec3(c.scale)                                                 },
+            {"spin_scale",         c.spin_scale                                                  },
+            {"minAngle",           c.minAngle                                                    },
+            {"maxAngle",           c.maxAngle                                                    },
+            {"material",           c.material ? AssetName(c.material->info.name) : ordered_json()},
+            {"constraintHandle",   c.constraintHandle                                            },
+            {"rope_index",         c.rope_index                                                  },
+            {"centity_num",        centities                                                     },
         };
     }
 
@@ -408,13 +416,13 @@ namespace clip_map
             for (const auto& row : m.invScaledAxis)
                 Push3(axis, row);
             staticModels.push_back({
-                {"writable",      m.writable.nextModelInWorldSector                                         },
-                {"xmodel",        m.xmodel && m.xmodel->name ? ordered_json(m.xmodel->name) : ordered_json()},
-                {"contents",      m.contents                                                                },
-                {"origin",        Vec3(m.origin)                                                            },
-                {"invScaledAxis", axis                                                                      },
-                {"absmin",        Vec3(m.absmin)                                                            },
-                {"absmax",        Vec3(m.absmax)                                                            },
+                {"writable",      m.writable.nextModelInWorldSector},
+                {"xmodel",        NameOf(m.xmodel)                 },
+                {"contents",      m.contents                       },
+                {"origin",        Vec3(m.origin)                   },
+                {"invScaledAxis", axis                             },
+                {"absmin",        Vec3(m.absmin)                   },
+                {"absmax",        Vec3(m.absmax)                   },
             });
         }
         root["staticModels"] = staticModels;
@@ -469,7 +477,7 @@ namespace clip_map
         root["clusterBytes"] = clipMap.clusterBytes;
         root["visibility"] = HexBytes(clipMap.visibility, static_cast<size_t>(std::max(clipMap.numClusters * clipMap.clusterBytes, 0)));
         root["vised"] = clipMap.vised;
-        root["mapEnts"] = clipMap.mapEnts && clipMap.mapEnts->name ? ordered_json(clipMap.mapEnts->name) : ordered_json();
+        root["mapEnts"] = NameOf(clipMap.mapEnts);
 
         if (clipMap.box_brush == nullptr)
             root["box_brush"] = nullptr;
