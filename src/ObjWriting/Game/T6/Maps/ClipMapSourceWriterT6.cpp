@@ -3,9 +3,11 @@
 #include "Game/T6/Maps/ClipMapSourceT6.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <format>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 using namespace T6;
@@ -27,9 +29,26 @@ namespace
     template<typename T>
     int64_t IndexInEither(const T* element, const T* array, const size_t count, const T* otherArray, const size_t otherCount, const char* what)
     {
-        if (element && otherArray && element >= otherArray && element < otherArray + otherCount)
+        if (element == nullptr)
+            return -1;
+        if (array && element >= array && element < array + count)
+            return element - array;
+        if (otherArray && element >= otherArray && element < otherArray + otherCount)
             return element - otherArray;
-        return IndexOrThrow(element, array, count, what);
+
+        // Relative positions in elements help tell a different array from an off-by-some pointer.
+        const auto relative = [element](const T* base) -> std::string
+        {
+            if (!base)
+                return "null";
+            return std::to_string((reinterpret_cast<intptr_t>(element) - reinterpret_cast<intptr_t>(base)) / static_cast<intptr_t>(sizeof(T)));
+        };
+        throw std::runtime_error(std::format("{} points outside its array (at element {} of {} in the inline ClipInfo, {} of {} in pInfo)",
+                                             what,
+                                             relative(array),
+                                             count,
+                                             relative(otherArray),
+                                             otherCount));
     }
 
     void Push3(ordered_json& out, const vec3_t& v)
@@ -82,11 +101,11 @@ namespace
             {"contents", brush.contents},
             {"maxs", Vec3(brush.maxs)},
             {"numsides", brush.numsides},
-            {"sides", IndexOrThrow<cbrushside_t>(brush.sides, info.brushsides, info.numBrushSides, "brush sides")},
+            {"sides", IndexInEither<cbrushside_t>(brush.sides, info.brushsides, info.numBrushSides, other.brushsides, other.numBrushSides, "brush sides")},
             {"axialC", axialC},
             {"axialS", axialS},
             {"numverts", brush.numverts},
-            {"verts", IndexOrThrow<vec3_t>(brush.verts, info.brushVerts, info.numBrushVerts, "brush verts")},
+            {"verts", IndexInEither<vec3_t>(brush.verts, info.brushVerts, info.numBrushVerts, other.brushVerts, other.numBrushVerts, "brush verts")},
         };
     }
 
@@ -134,7 +153,8 @@ namespace
         for (auto i = 0u; i < info.numBrushSides; i++)
         {
             const auto& s = info.brushsides[i];
-            sides.push_back({IndexOrThrow<cplane_s>(s.plane, info.planes, info.planeCount, "brush side plane"), s.cflags, s.sflags});
+            sides.push_back(
+                {IndexInEither<cplane_s>(s.plane, info.planes, info.planeCount, other.planes, other.planeCount, "brush side plane"), s.cflags, s.sflags});
         }
         out["brushsides"] = sides;
 
@@ -148,7 +168,8 @@ namespace
                 {"contents", n.contents              },
             };
             if (n.leafBrushCount > 0)
-                node["brushes"] = IndexOrThrow<LeafBrush>(n.data.leaf.brushes, info.leafbrushes, info.numLeafBrushes, "leaf brush list");
+                node["brushes"] = IndexInEither<LeafBrush>(
+                    n.data.leaf.brushes, info.leafbrushes, info.numLeafBrushes, other.leafbrushes, other.numLeafBrushes, "leaf brush list");
             else
             {
                 node["dist"] = n.data.children.dist;
@@ -369,7 +390,8 @@ namespace clip_map
         for (auto i = 0u; i < clipMap.numNodes; i++)
         {
             const auto& n = clipMap.nodes[i];
-            nodes.push_back({IndexOrThrow<cplane_s>(n.plane, info.planes, info.planeCount, "node plane"), n.children[0], n.children[1]});
+            nodes.push_back(
+                {IndexInEither<cplane_s>(n.plane, info.planes, info.planeCount, other.planes, other.planeCount, "node plane"), n.children[0], n.children[1]});
         }
         root["nodes"] = nodes;
 
