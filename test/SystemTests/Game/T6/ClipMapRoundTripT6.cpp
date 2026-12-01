@@ -39,7 +39,7 @@ namespace
         return d;
     }
 
-    clipMap_t* GivenClipMap(MemoryManager& memory, const Dependencies& deps)
+    clipMap_t* GivenClipMap(MemoryManager& memory, const Dependencies& deps, const scr_string_t doorName)
     {
         auto* cm = memory.Alloc<clipMap_t>();
         cm->name = memory.Dup(MAP_NAME);
@@ -175,6 +175,28 @@ namespace
         cm->max_ropes = 2;
         cm->dynEntCount[2] = 3; // runtime-only lists, like zm_transit's
         cm->dynEntCount[3] = 1;
+        // Two dynamic entity definitions: an empty pool slot and a clutter prop, sharing a destroy piece list.
+        cm->dynEntCount[0] = 2;
+        cm->dynEntDefList[0] = memory.Alloc<DynEntityDef>(2);
+        auto* pieces = memory.Alloc<XModelPieces>();
+        pieces->name = memory.Dup("prop_pieces");
+        pieces->numpieces = 1;
+        pieces->pieces = memory.Alloc<XModelPiece>();
+        pieces->pieces[0].model = deps.model;
+        pieces->pieces[0].offset = {0.f, 0.f, 4.f};
+        cm->dynEntDefList[0][0].destroyPieces = pieces;
+        auto& def = cm->dynEntDefList[0][1];
+        def.type = DYNENT_TYPE_CLUTTER;
+        def.pose.quat.v[3] = 1.f;
+        def.pose.origin = {1.f, 2.f, 3.f};
+        def.xModel = deps.model;
+        def.destroyPieces = pieces;
+        def.physConstraints[0] = -1;
+        def.health = 50;
+        def.targetname = static_cast<uint16_t>(doorName);
+        cm->dynEntPoseList[0] = memory.Alloc<DynEntityPose>(2);
+        cm->dynEntClientList[0] = memory.Alloc<DynEntityClient>(2);
+        cm->dynEntCollList[0] = memory.Alloc<DynEntityColl>(2);
         cm->dynEntServerList[0] = memory.Alloc<DynEntityServer>(3);
         cm->dynEntServerList[1] = memory.Alloc<DynEntityServer>(1);
         cm->dynEntCollList[2] = memory.Alloc<DynEntityColl>(3);
@@ -199,7 +221,8 @@ namespace
         MemoryManager memory;
         Zone sourceZone("source", 0, GameId::T6, GamePlatform::PC);
         const auto deps = AddDependencies(sourceZone, memory);
-        const auto* original = GivenClipMap(memory, deps);
+        const auto doorName = sourceZone.m_script_strings.AddOrGetScriptString("door1");
+        const auto* original = GivenClipMap(memory, deps, doorName);
         const auto firstDump = DumpSource(*original, sourceZone);
 
         Zone loadZone("load", 0, GameId::T6, GamePlatform::PC);
@@ -210,7 +233,7 @@ namespace
         MockSearchPath searchPath;
         searchPath.AddFileData(MAP_NAME + ".clipmap.json"s, firstDump);
 
-        const auto loader = clip_map::CreateLoaderT6(memory, searchPath);
+        const auto loader = clip_map::CreateLoaderT6(memory, searchPath, loadZone);
         const auto result = loader->CreateAsset(MAP_NAME, context);
         REQUIRE(result.HasBeenSuccessful());
         const auto* loaded = reinterpret_cast<XAssetInfo<clipMap_t>*>(result.GetAssetInfo())->Asset();
@@ -229,8 +252,12 @@ namespace
         REQUIRE(loaded->dynEntCount[2] == 3);
         REQUIRE(loaded->dynEntCount[3] == 1);
         REQUIRE(loaded->dynEntServerList[0] != nullptr); // runtime lists are allocated with the stored counts
+        REQUIRE(loaded->dynEntPoseList[0] != nullptr);
+        REQUIRE(loaded->dynEntDefList[0][1].xModel != nullptr);
+        REQUIRE(loaded->dynEntDefList[0][0].destroyPieces == loaded->dynEntDefList[0][1].destroyPieces);
+        REQUIRE(loadZone.m_script_strings[loaded->dynEntDefList[0][1].targetname] == "door1");
         REQUIRE(loaded->dynEntCollList[3] != nullptr);
-        REQUIRE(loaded->dynEntCollList[0] == nullptr);
+        REQUIRE(loaded->dynEntCollList[0] != nullptr);
         REQUIRE(loaded->staticModelList[0].xmodel != nullptr);
         REQUIRE(loaded->constraints[0].target_bone1 == "tag_origin"s);
 
@@ -243,7 +270,7 @@ namespace
         MemoryManager memory;
         Zone sourceZone("source", 0, GameId::T6, GamePlatform::PC);
         const auto deps = AddDependencies(sourceZone, memory);
-        auto dump = DumpSource(*GivenClipMap(memory, deps), sourceZone);
+        auto dump = DumpSource(*GivenClipMap(memory, deps, sourceZone.m_script_strings.AddOrGetScriptString("door1")), sourceZone);
 
         // Point the node at a plane that doesn't exist.
         const auto at = dump.find("\"nodes\": [\n\t\t[1,");
@@ -258,7 +285,7 @@ namespace
         MockSearchPath searchPath;
         searchPath.AddFileData(MAP_NAME + ".clipmap.json"s, dump);
 
-        const auto loader = clip_map::CreateLoaderT6(memory, searchPath);
+        const auto loader = clip_map::CreateLoaderT6(memory, searchPath, loadZone);
         REQUIRE(loader->CreateAsset(MAP_NAME, context).HasFailed());
     }
 } // namespace

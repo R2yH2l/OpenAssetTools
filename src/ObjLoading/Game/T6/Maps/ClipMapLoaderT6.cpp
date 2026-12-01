@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <type_traits>
+#include <vector>
 
 using namespace T6;
 using json = nlohmann::json;
@@ -19,8 +20,9 @@ namespace
     template<typename AssetType> class ClipMapReader
     {
     public:
-        ClipMapReader(MemoryManager& memory, AssetCreationContext& context, AssetRegistration<AssetType>& registration)
+        ClipMapReader(MemoryManager& memory, Zone& zone, AssetCreationContext& context, AssetRegistration<AssetType>& registration)
             : m_memory(memory),
+              m_zone(zone),
               m_context(context),
               m_registration(registration)
         {
@@ -125,29 +127,57 @@ namespace
             for (auto i = 0; i < cm.num_constraints; i++)
                 ReadConstraint(constraints[i], cm.constraints[i]);
 
-            // Dynamic entities: only lists 0 and 1 carry definitions in the zone; lists 2 and 3 only size runtime memory.
+            // Dynamic entities. Definitions (lists 0 and 1) are rebuilt in full; the pose/client/server/coll lists are
+            // runtime memory and are allocated empty wherever the source zone had them.
             cm.originalDynEntCount = root.at("originalDynEntCount").get<uint16_t>();
             const auto& dynEntCount = root.at("dynEntCount");
             for (auto i = 0; i < 4; i++)
                 cm.dynEntCount[i] = dynEntCount.at(i).get<uint16_t>();
-            if (cm.dynEntCount[0] || cm.dynEntCount[1])
-                throw std::runtime_error("dynamic entity definitions are not supported yet");
-            // The server/coll lists only hold runtime state. Allocate them empty, exactly where the source zone had them
-            // (recorded by the dumper), or wherever their count is non-zero for files without that record.
-            bool allocated[6]{
-                cm.dynEntCount[2] > 0, cm.dynEntCount[3] > 0, cm.dynEntCount[0] > 0, cm.dynEntCount[1] > 0, cm.dynEntCount[2] > 0, cm.dynEntCount[3] > 0};
-            if (root.contains("dynEntRuntimeListsAllocated"))
+
+            std::vector<XModelPieces*> pieces;
+            if (root.contains("dynEntPieces"))
             {
-                for (auto i = 0; i < 6; i++)
-                    allocated[i] = root.at("dynEntRuntimeListsAllocated").at(i).get<bool>();
+                for (const auto& p : root.at("dynEntPieces"))
+                    pieces.push_back(ReadPieces(p));
             }
-            if (allocated[0])
-                cm.dynEntServerList[0] = m_memory.Alloc<DynEntityServer>(std::max<size_t>(cm.dynEntCount[2], 1));
-            if (allocated[1])
-                cm.dynEntServerList[1] = m_memory.Alloc<DynEntityServer>(std::max<size_t>(cm.dynEntCount[3], 1));
+
+            if (root.contains("dynEntDefs"))
+            {
+                const auto& lists = root.at("dynEntDefs");
+                for (auto list = 0; list < 2; list++)
+                {
+                    const auto& defs = lists.at(list);
+                    if (defs.is_null())
+                        continue;
+                    if (defs.size() != cm.dynEntCount[list])
+                        throw std::runtime_error(
+                            std::format("dynamic entity list {} has {} definitions but a count of {}", list, defs.size(), cm.dynEntCount[list]));
+                    cm.dynEntDefList[list] = m_memory.Alloc<DynEntityDef>(std::max<size_t>(cm.dynEntCount[list], 1));
+                    for (auto i = 0u; i < cm.dynEntCount[list]; i++)
+                        ReadDynEntDef(defs[i], cm.dynEntDefList[list][i], pieces);
+                }
+            }
+            else if (cm.dynEntCount[0] || cm.dynEntCount[1])
+                throw std::runtime_error("dynamic entity definitions are missing");
+
+            const auto runtimeAllocated = [&root](const char* list, const int index, const uint16_t count)
+            {
+                if (root.contains("dynEntRuntimeLists"))
+                    return root.at("dynEntRuntimeLists").at(list).at(index).get<bool>();
+                return count > 0;
+            };
+            for (auto i = 0; i < 2; i++)
+            {
+                if (runtimeAllocated("pose", i, cm.dynEntCount[i]))
+                    cm.dynEntPoseList[i] = m_memory.Alloc<DynEntityPose>(std::max<size_t>(cm.dynEntCount[i], 1));
+                if (runtimeAllocated("client", i, cm.dynEntCount[i]))
+                    cm.dynEntClientList[i] = m_memory.Alloc<DynEntityClient>(std::max<size_t>(cm.dynEntCount[i], 1));
+                if (runtimeAllocated("server", i, cm.dynEntCount[2 + i]))
+                    cm.dynEntServerList[i] = m_memory.Alloc<DynEntityServer>(std::max<size_t>(cm.dynEntCount[2 + i], 1));
+            }
             for (auto i = 0; i < 4; i++)
             {
-                if (allocated[2 + i])
+                if (runtimeAllocated("coll", i, cm.dynEntCount[i]))
                     cm.dynEntCollList[i] = m_memory.Alloc<DynEntityColl>(std::max<size_t>(cm.dynEntCount[i], 1));
             }
 
@@ -412,6 +442,61 @@ namespace
             }
         }
 
+        template<typename AssetDef> typename AssetDef::Type* OptionalDependency(const json& value)
+        {
+            return value.is_null() ? nullptr : Dependency<AssetDef>(value.get<std::string>());
+        }
+
+        uint16_t ScriptString(const json& value)
+        {
+            if (value.is_null())
+                return 0;
+            const auto index = m_zone.m_script_strings.AddOrGetScriptString(value.get<std::string>());
+            m_registration.AddScriptString(index);
+            return static_cast<uint16_t>(index);
+        }
+
+        XModelPieces* ReadPieces(const json& p)
+        {
+            auto* pieces = m_memory.Alloc<XModelPieces>();
+            pieces->name = OptionalString(p.at("name"));
+            const auto& list = p.at("pieces");
+            pieces->numpieces = static_cast<int>(list.size());
+            pieces->pieces = Alloc<XModelPiece>(pieces->numpieces);
+            for (auto i = 0; i < pieces->numpieces; i++)
+            {
+                pieces->pieces[i].model = OptionalDependency<AssetXModel>(list[i].at("model"));
+                ReadVec3(list[i].at("offset"), pieces->pieces[i].offset);
+            }
+            return pieces;
+        }
+
+        void ReadDynEntDef(const json& j, DynEntityDef& def, const std::vector<XModelPieces*>& pieces)
+        {
+            def.type = static_cast<DynEntityType>(j.at("type").get<int>());
+            for (auto i = 0; i < 4; i++)
+                def.pose.quat.v[i] = j.at("quat").at(i).get<float>();
+            ReadVec3(j.at("origin"), def.pose.origin);
+            def.xModel = OptionalDependency<AssetXModel>(j.at("xModel"));
+            def.destroyedxModel = OptionalDependency<AssetXModel>(j.at("destroyedxModel"));
+            def.brushModel = j.at("brushModel").get<uint16_t>();
+            def.physicsBrushModel = j.at("physicsBrushModel").get<uint16_t>();
+            def.destroyFx = OptionalDependency<AssetFx>(j.at("destroyFx"));
+            def.destroySound = j.at("destroySound").get<unsigned>();
+            const auto piecesIndex = j.at("destroyPieces").get<int64_t>();
+            if (piecesIndex >= static_cast<int64_t>(pieces.size()))
+                throw std::runtime_error(std::format("destroy pieces index {} is out of range", piecesIndex));
+            def.destroyPieces = piecesIndex < 0 ? nullptr : pieces[piecesIndex];
+            def.physPreset = OptionalDependency<AssetPhysPreset>(j.at("physPreset"));
+            for (auto i = 0; i < 4; i++)
+                def.physConstraints[i] = j.at("physConstraints").at(i).get<int16_t>();
+            def.health = j.at("health").get<int>();
+            def.flags = j.at("flags").get<int>();
+            def.contents = j.at("contents").get<int>();
+            def.targetname = ScriptString(j.at("targetname"));
+            def.target = ScriptString(j.at("target"));
+        }
+
         const char* OptionalString(const json& value)
         {
             return value.is_null() ? nullptr : m_memory.Dup(value.get<std::string>().c_str());
@@ -453,6 +538,7 @@ namespace
         }
 
         MemoryManager& m_memory;
+        Zone& m_zone;
         AssetCreationContext& m_context;
         AssetRegistration<AssetType>& m_registration;
         clipMap_t* m_clipMap = nullptr;
@@ -461,9 +547,10 @@ namespace
     template<typename AssetType> class ClipMapLoader final : public AssetCreator<AssetType>
     {
     public:
-        ClipMapLoader(MemoryManager& memory, ISearchPath& searchPath)
+        ClipMapLoader(MemoryManager& memory, ISearchPath& searchPath, Zone& zone)
             : m_memory(memory),
-              m_search_path(searchPath)
+              m_search_path(searchPath),
+              m_zone(zone)
         {
         }
 
@@ -478,7 +565,7 @@ namespace
             try
             {
                 const auto root = json::parse(*file.m_stream);
-                ClipMapReader<AssetType> reader(m_memory, context, registration);
+                ClipMapReader<AssetType> reader(m_memory, m_zone, context, registration);
                 registration.SetAsset(reader.Read(root));
             }
             catch (const std::exception& e)
@@ -493,18 +580,19 @@ namespace
     private:
         MemoryManager& m_memory;
         ISearchPath& m_search_path;
+        Zone& m_zone;
     };
 } // namespace
 
 namespace clip_map
 {
-    std::unique_ptr<AssetCreator<AssetClipMap>> CreateLoaderT6(MemoryManager& memory, ISearchPath& searchPath)
+    std::unique_ptr<AssetCreator<AssetClipMap>> CreateLoaderT6(MemoryManager& memory, ISearchPath& searchPath, Zone& zone)
     {
-        return std::make_unique<ClipMapLoader<AssetClipMap>>(memory, searchPath);
+        return std::make_unique<ClipMapLoader<AssetClipMap>>(memory, searchPath, zone);
     }
 
-    std::unique_ptr<AssetCreator<AssetClipMapPvs>> CreatePvsLoaderT6(MemoryManager& memory, ISearchPath& searchPath)
+    std::unique_ptr<AssetCreator<AssetClipMapPvs>> CreatePvsLoaderT6(MemoryManager& memory, ISearchPath& searchPath, Zone& zone)
     {
-        return std::make_unique<ClipMapLoader<AssetClipMapPvs>>(memory, searchPath);
+        return std::make_unique<ClipMapLoader<AssetClipMapPvs>>(memory, searchPath, zone);
     }
 } // namespace clip_map

@@ -6,6 +6,7 @@
 #include <format>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <vector>
 
 using namespace T6;
 using ordered_json = nlohmann::ordered_json;
@@ -206,6 +207,58 @@ namespace
         return out;
     }
 
+    template<typename T> ordered_json NameOf(const T* asset)
+    {
+        return asset && asset->name ? ordered_json(asset->name) : ordered_json();
+    }
+
+    ordered_json ScriptString(const uint16_t value, const ZoneScriptStrings* scriptStrings)
+    {
+        if (value == 0 && (!scriptStrings || scriptStrings->Count() == 0 || (*scriptStrings)[0].empty()))
+            return nullptr;
+        if (!scriptStrings || value >= scriptStrings->Count())
+            throw std::runtime_error(std::format("script string {} is not in the zone's script string list", value));
+        return (*scriptStrings)[value];
+    }
+
+    // Destroy piece lists can be shared between definitions, so they are stored once in a table.
+    int64_t PiecesIndex(const XModelPieces* pieces, std::vector<const XModelPieces*>& table)
+    {
+        if (!pieces)
+            return -1;
+        for (auto i = 0u; i < table.size(); i++)
+        {
+            if (table[i] == pieces)
+                return i;
+        }
+        table.push_back(pieces);
+        return static_cast<int64_t>(table.size() - 1);
+    }
+
+    ordered_json DumpDynEntDef(const DynEntityDef& d, const ZoneScriptStrings* scriptStrings, std::vector<const XModelPieces*>& piecesTable)
+    {
+        const auto& q = d.pose.quat;
+        return {
+            {"type", static_cast<int>(d.type)},
+            {"quat", {q.v[0], q.v[1], q.v[2], q.v[3]}},
+            {"origin", Vec3(d.pose.origin)},
+            {"xModel", NameOf(d.xModel)},
+            {"destroyedxModel", NameOf(d.destroyedxModel)},
+            {"brushModel", d.brushModel},
+            {"physicsBrushModel", d.physicsBrushModel},
+            {"destroyFx", NameOf(d.destroyFx)},
+            {"destroySound", d.destroySound},
+            {"destroyPieces", PiecesIndex(d.destroyPieces, piecesTable)},
+            {"physPreset", NameOf(d.physPreset)},
+            {"physConstraints", {d.physConstraints[0], d.physConstraints[1], d.physConstraints[2], d.physConstraints[3]}},
+            {"health", d.health},
+            {"flags", d.flags},
+            {"contents", d.contents},
+            {"targetname", ScriptString(d.targetname, scriptStrings)},
+            {"target", ScriptString(d.target, scriptStrings)},
+        };
+    }
+
     ordered_json DumpConstraint(const PhysConstraint& c)
     {
         auto centities = ordered_json::array();
@@ -277,15 +330,8 @@ namespace
 
 namespace clip_map
 {
-    void WriteClipMapSourceT6(std::ostream& stream, const clipMap_t& clipMap)
+    void WriteClipMapSourceT6(std::ostream& stream, const clipMap_t& clipMap, const ZoneScriptStrings* scriptStrings)
     {
-        // Only lists 0 and 1 have definitions stored in the zone; lists 2 and 3 are runtime only.
-        if (clipMap.dynEntCount[0] || clipMap.dynEntCount[1])
-            throw std::runtime_error(std::format("clipMaps with dynamic entity definitions are not supported yet (counts {} {} {} {})",
-                                                 clipMap.dynEntCount[0],
-                                                 clipMap.dynEntCount[1],
-                                                 clipMap.dynEntCount[2],
-                                                 clipMap.dynEntCount[3]));
 
         // The inline ClipInfo is canonical; pInfo normally points at it or at a copy of it.
         const auto useInline = clipMap.info.numBrushes > 0 || clipMap.info.planeCount > 0 || !clipMap.pInfo;
@@ -388,13 +434,50 @@ namespace clip_map
         root["constraints"] = constraints;
         root["originalDynEntCount"] = clipMap.originalDynEntCount;
         root["dynEntCount"] = {clipMap.dynEntCount[0], clipMap.dynEntCount[1], clipMap.dynEntCount[2], clipMap.dynEntCount[3]};
-        // Informational: whether the runtime dynEnt lists were allocated in the source zone (server 0-1, coll 0-3).
-        root["dynEntRuntimeListsAllocated"] = {clipMap.dynEntServerList[0] != nullptr,
-                                               clipMap.dynEntServerList[1] != nullptr,
-                                               clipMap.dynEntCollList[0] != nullptr,
-                                               clipMap.dynEntCollList[1] != nullptr,
-                                               clipMap.dynEntCollList[2] != nullptr,
-                                               clipMap.dynEntCollList[3] != nullptr};
+        // Definitions (lists 0 and 1) are stored in full; the pose/client/server/coll lists are runtime memory, so only
+        // whether they were allocated is recorded.
+        std::vector<const XModelPieces*> piecesTable;
+        auto defLists = ordered_json::array();
+        for (auto list = 0; list < 2; list++)
+        {
+            if (!clipMap.dynEntDefList[list])
+            {
+                defLists.push_back(nullptr);
+                continue;
+            }
+            auto defs = ordered_json::array();
+            for (auto i = 0u; i < clipMap.dynEntCount[list]; i++)
+                defs.push_back(DumpDynEntDef(clipMap.dynEntDefList[list][i], scriptStrings, piecesTable));
+            defLists.push_back(std::move(defs));
+        }
+        root["dynEntDefs"] = defLists;
+
+        auto pieces = ordered_json::array();
+        for (const auto* p : piecesTable)
+        {
+            auto list = ordered_json::array();
+            for (auto i = 0; i < p->numpieces; i++)
+                list.push_back({
+                    {"model",  NameOf(p->pieces[i].model)},
+                    {"offset", Vec3(p->pieces[i].offset) }
+                });
+            pieces.push_back({
+                {"name",   p->name ? ordered_json(p->name) : ordered_json()},
+                {"pieces", list                                            }
+            });
+        }
+        root["dynEntPieces"] = pieces;
+
+        root["dynEntRuntimeLists"] = {
+            {"pose",   {clipMap.dynEntPoseList[0] != nullptr, clipMap.dynEntPoseList[1] != nullptr}    },
+            {"client", {clipMap.dynEntClientList[0] != nullptr, clipMap.dynEntClientList[1] != nullptr}},
+            {"server", {clipMap.dynEntServerList[0] != nullptr, clipMap.dynEntServerList[1] != nullptr}},
+            {"coll",
+             {clipMap.dynEntCollList[0] != nullptr,
+              clipMap.dynEntCollList[1] != nullptr,
+              clipMap.dynEntCollList[2] != nullptr,
+              clipMap.dynEntCollList[3] != nullptr}                                                    },
+        };
         root["max_ropes"] = clipMap.max_ropes;
         root["checksum"] = clipMap.checksum;
 

@@ -400,8 +400,8 @@ namespace T6
             collection.AddAssetCreator(image::CreateLoaderExternalT6(memory, searchPath));
             collection.AddAssetCreator(sound::CreateSoundBankLoaderT6(memory, searchPath));
             // collection.AddAssetCreator(std::make_unique<AssetLoaderSoundPatch>(memory));
-            collection.AddAssetCreator(clip_map::CreateLoaderT6(memory, searchPath));
-            collection.AddAssetCreator(clip_map::CreatePvsLoaderT6(memory, searchPath));
+            collection.AddAssetCreator(clip_map::CreateLoaderT6(memory, searchPath, zone));
+            collection.AddAssetCreator(clip_map::CreatePvsLoaderT6(memory, searchPath, zone));
             // collection.AddAssetCreator(std::make_unique<AssetLoaderComWorld>(memory));
             // collection.AddAssetCreator(std::make_unique<AssetLoaderGameWorldSp>(memory));
             // collection.AddAssetCreator(std::make_unique<AssetLoaderGameWorldMp>(memory));

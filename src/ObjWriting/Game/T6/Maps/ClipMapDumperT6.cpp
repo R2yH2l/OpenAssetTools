@@ -624,7 +624,7 @@ namespace clip_map
         {
             try
             {
-                WriteClipMapSourceT6(*file, clipMap);
+                WriteClipMapSourceT6(*file, clipMap, &context.m_zone.m_script_strings);
             }
             catch (const std::exception& e)
             {
