@@ -1,5 +1,7 @@
 #include "ClipMapDumperT6.h"
 
+#include "ClipMapSourceWriterT6.h"
+#include "Game/T6/Maps/ClipMapSourceT6.h"
 #include "Maps/WorldGlb.h"
 #include "Utils/Logging/Log.h"
 
@@ -8,6 +10,7 @@
 #include <cmath>
 #include <format>
 #include <nlohmann/json.hpp>
+#include <stdexcept>
 #include <unordered_map>
 
 using namespace T6;
@@ -615,6 +618,19 @@ namespace clip_map
                   clipMap.numStaticModels);
 
         WriteCollisionJson(context, clipMap, info, assetName);
+
+        // Lossless source the linker can rebuild the asset from
+        if (const auto file = context.OpenAssetFile(clip_map::GetSourceFileNameForAssetNameT6(assetName)))
+        {
+            try
+            {
+                WriteClipMapSourceT6(*file, clipMap);
+            }
+            catch (const std::exception& e)
+            {
+                con::error("clipMap {}: could not write lossless source: {}", assetName, e.what());
+            }
+        }
         WriteCollisionGlb(context, clipMap, info, assetName);
     }
 
