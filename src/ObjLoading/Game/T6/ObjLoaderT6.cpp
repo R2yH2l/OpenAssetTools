@@ -22,6 +22,7 @@
 #include "Leaderboard/JsonLoaderLeaderboardT6.h"
 #include "LightDef/LightDefLoaderT6.h"
 #include "Localize/LocalizeLoaderT6.h"
+#include "Maps/MapEntsLoaderT6.h"
 #include "Material/LoaderMaterialT6.h"
 #include "ObjContainer/IPak/IPak.h"
 #include "ObjLoading.h"
@@ -402,7 +403,7 @@ namespace T6
             // collection.AddAssetCreator(std::make_unique<AssetLoaderComWorld>(memory));
             // collection.AddAssetCreator(std::make_unique<AssetLoaderGameWorldSp>(memory));
             // collection.AddAssetCreator(std::make_unique<AssetLoaderGameWorldMp>(memory));
-            // collection.AddAssetCreator(std::make_unique<AssetLoaderMapEnts>(memory));
+            collection.AddAssetCreator(map_ents::CreateLoaderT6(memory, searchPath));
             // collection.AddAssetCreator(std::make_unique<AssetLoaderGfxWorld>(memory));
             collection.AddAssetCreator(light_def::CreateLoaderT6(memory, searchPath));
             collection.AddAssetCreator(font::CreateLoaderT6(memory, searchPath));
