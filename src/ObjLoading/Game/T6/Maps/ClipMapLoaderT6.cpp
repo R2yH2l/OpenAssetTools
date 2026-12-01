@@ -8,6 +8,7 @@
 #include <format>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <type_traits>
 
 using namespace T6;
 using json = nlohmann::json;
@@ -133,19 +134,18 @@ namespace
         }
 
     private:
-        template<typename T> T* Alloc(const size_t count)
+        // One helper for every count type: size_t and unsigned are the same type on 32 bit builds.
+        template<typename T, typename Count> T* Alloc(const Count count)
         {
-            return count ? m_memory.Alloc<T>(count) : nullptr;
-        }
+            if constexpr (std::is_signed_v<Count>)
+            {
+                if (count <= 0)
+                    return nullptr;
+            }
+            else if (count == 0)
+                return nullptr;
 
-        template<typename T> T* Alloc(const int count)
-        {
-            return Alloc<T>(static_cast<size_t>(std::max(count, 0)));
-        }
-
-        template<typename T> T* Alloc(const unsigned count)
-        {
-            return Alloc<T>(static_cast<size_t>(count));
+            return m_memory.Alloc<T>(static_cast<size_t>(count));
         }
 
         static size_t CheckedIndex(const json& value, const size_t count, const char* what)
