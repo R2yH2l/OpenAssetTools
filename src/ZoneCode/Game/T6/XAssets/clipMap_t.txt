@@ -74,6 +74,7 @@ set count data::leaf::brushes leafBrushCount;
 use cbrush_t;
 set reusable sides;
 set reusable verts;
+set count verts numverts;
 
 // cmodel_t
 use cmodel_t;

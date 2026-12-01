@@ -299,7 +299,17 @@ namespace
                 }
             }
             brush.numverts = b.at("numverts").get<unsigned>();
-            brush.verts = PointerInto(b.at("verts"), info.brushVerts, info.numBrushVerts, brush.numverts, "brush verts");
+            if (b.contains("vertsInline"))
+            {
+                const auto& verts = b.at("vertsInline");
+                if (verts.size() != brush.numverts)
+                    throw std::runtime_error("inline brush verts count differs from numverts");
+                brush.verts = Alloc<vec3_t>(brush.numverts);
+                for (auto v = 0u; v < brush.numverts; v++)
+                    ReadVec3(verts[v], brush.verts[v]);
+            }
+            else
+                brush.verts = PointerInto(b.at("verts"), info.brushVerts, info.numBrushVerts, brush.numverts, "brush verts");
         }
 
         void ReadInfo(const json& j, ClipInfo& info)
@@ -353,8 +363,21 @@ namespace
                 node.leafBrushCount = n.at("count").get<int16_t>();
                 node.contents = n.at("contents").get<int>();
                 if (node.leafBrushCount > 0)
-                    node.data.leaf.brushes =
-                        PointerInto(n.at("brushes"), info.leafbrushes, info.numLeafBrushes, static_cast<size_t>(node.leafBrushCount), "leaf brush list");
+                {
+                    if (n.contains("brushesInline"))
+                    {
+                        // A list stored on its own, not as a range of the shared leafbrushes array.
+                        const auto& list = n.at("brushesInline");
+                        if (list.size() != static_cast<size_t>(node.leafBrushCount))
+                            throw std::runtime_error("inline leaf brush list size differs from its count");
+                        node.data.leaf.brushes = m_memory.Alloc<LeafBrush>(list.size());
+                        for (auto b = 0u; b < list.size(); b++)
+                            node.data.leaf.brushes[b] = list[b].get<LeafBrush>();
+                    }
+                    else
+                        node.data.leaf.brushes =
+                            PointerInto(n.at("brushes"), info.leafbrushes, info.numLeafBrushes, static_cast<size_t>(node.leafBrushCount), "leaf brush list");
+                }
                 else
                 {
                     node.data.children.dist = n.at("dist").get<float>();

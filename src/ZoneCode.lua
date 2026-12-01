@@ -396,6 +396,9 @@ function ZoneCode:project()
                     .. ' -g ZoneWrite'
                     .. ' -g AssetStructTests'
             }
+            -- The per-asset command files are included by <game>_Commands.txt, so they must count as inputs too,
+            -- otherwise editing one of them never regenerates the code.
+            buildinputs(os.matchfiles(path.join(ProjectFolder(), "ZoneCode/Game/*/XAssets/*.txt")))
             buildinputs {
                 path.join(ProjectFolder(), "ZoneCode/Game/%{file.basename}/%{file.basename}_ZoneCode.h"),
                 path.join(ProjectFolder(), "ZoneCode/Game/%{file.basename}/%{file.basename}_Commands.txt"),

@@ -95,8 +95,8 @@ namespace
 
         info.numLeafBrushes = 1;
         info.leafbrushes = memory.Alloc<LeafBrush>();
-        info.leafbrushNodesCount = 2;
-        info.leafbrushNodes = memory.Alloc<cLeafBrushNode_s>(2);
+        info.leafbrushNodesCount = 3;
+        info.leafbrushNodes = memory.Alloc<cLeafBrushNode_s>(3);
         info.leafbrushNodes[0].axis = 1;
         info.leafbrushNodes[0].leafBrushCount = 0;
         info.leafbrushNodes[0].data.children = {
@@ -105,6 +105,10 @@ namespace
         info.leafbrushNodes[1].leafBrushCount = 1;
         info.leafbrushNodes[1].contents = 0x10001;
         info.leafbrushNodes[1].data.leaf.brushes = &info.leafbrushes[0];
+        // A list stored on its own instead of as a range of info.leafbrushes, as some of zm_transit's are.
+        auto* ownList = memory.Alloc<LeafBrush>(2);
+        info.leafbrushNodes[2].leafBrushCount = 2;
+        info.leafbrushNodes[2].data.leaf.brushes = ownList;
 
         info.nuinds = 3;
         info.uinds = memory.Alloc<uint16_t>(3);
@@ -245,6 +249,9 @@ namespace
         REQUIRE(info.brushes[0].verts == &info.brushVerts[0]);
         REQUIRE(info.brushsides[1].plane == &info.planes[1]);
         REQUIRE(info.leafbrushNodes[1].data.leaf.brushes == &info.leafbrushes[0]);
+        REQUIRE(info.leafbrushNodes[2].data.leaf.brushes != nullptr);
+        REQUIRE((info.leafbrushNodes[2].data.leaf.brushes < info.leafbrushes
+                 || info.leafbrushNodes[2].data.leaf.brushes >= info.leafbrushes + info.numLeafBrushes));
         REQUIRE(loaded->nodes[0].plane == &info.planes[1]);
         REQUIRE(loaded->box_brush == &info.brushes[0]);
         REQUIRE(loaded->cmodels[0].info == &loaded->info);

@@ -24,6 +24,16 @@ namespace
         return element - array;
     }
 
+    // Index of element in either array, or -1 when it is in neither (the caller then stores the data inline).
+    template<typename T> int64_t FindInEither(const T* element, const T* array, const size_t count, const T* otherArray, const size_t otherCount)
+    {
+        if (array && element >= array && element < array + count)
+            return element - array;
+        if (otherArray && element >= otherArray && element < otherArray + otherCount)
+            return element - otherArray;
+        return -1;
+    }
+
     // When a zone is written, pInfo gets its own copy of the ClipInfo and some arrays (brushVerts, uinds)
     // are duplicated, so a pointer may point into either copy. Both copies hold the same data.
     template<typename T>
@@ -96,7 +106,7 @@ namespace
             }
         }
 
-        return {
+        ordered_json out = {
             {"mins", Vec3(brush.mins)},
             {"contents", brush.contents},
             {"maxs", Vec3(brush.maxs)},
@@ -105,8 +115,20 @@ namespace
             {"axialC", axialC},
             {"axialS", axialS},
             {"numverts", brush.numverts},
-            {"verts", IndexInEither<vec3_t>(brush.verts, info.brushVerts, info.numBrushVerts, other.brushVerts, other.numBrushVerts, "brush verts")},
         };
+
+        // Some brushes keep their corners in their own small array instead of the shared one: store those inline.
+        const auto vertsIndex = FindInEither<vec3_t>(brush.verts, info.brushVerts, info.numBrushVerts, other.brushVerts, other.numBrushVerts);
+        if (brush.verts == nullptr || vertsIndex >= 0)
+            out["verts"] = brush.verts ? vertsIndex : -1;
+        else
+        {
+            auto verts = ordered_json::array();
+            for (auto v = 0u; v < brush.numverts; v++)
+                verts.push_back(Vec3(brush.verts[v]));
+            out["vertsInline"] = verts;
+        }
+        return out;
     }
 
     ordered_json InfoRef(const ClipInfo* ref, const clipMap_t& clipMap)
@@ -168,8 +190,19 @@ namespace
                 {"contents", n.contents              },
             };
             if (n.leafBrushCount > 0)
-                node["brushes"] = IndexInEither<LeafBrush>(
-                    n.data.leaf.brushes, info.leafbrushes, info.numLeafBrushes, other.leafbrushes, other.numLeafBrushes, "leaf brush list");
+            {
+                // Lists are usually ranges of the shared leafbrushes array, but some are stored on their own.
+                const auto index = FindInEither<LeafBrush>(n.data.leaf.brushes, info.leafbrushes, info.numLeafBrushes, other.leafbrushes, other.numLeafBrushes);
+                if (index >= 0)
+                    node["brushes"] = index;
+                else
+                {
+                    auto brushes = ordered_json::array();
+                    for (auto b = 0; b < n.leafBrushCount; b++)
+                        brushes.push_back(n.data.leaf.brushes[b]);
+                    node["brushesInline"] = brushes;
+                }
+            }
             else
             {
                 node["dist"] = n.data.children.dist;
