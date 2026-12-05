@@ -1,0 +1,240 @@
+{
+	"_version": 1,
+	"_comment": "Hand-written test path network: four nodes in a line and a two level tree.",
+	"name": "maps/mp/zm_pathdata.d3dbsp",
+	"originalNodeCount": 4,
+	"nodes": [
+		{
+			"type": 1,
+			"spawnflags": 0,
+			"targetname": "window",
+			"script_linkName": null,
+			"script_noteworthy": null,
+			"target": null,
+			"animscript": null,
+			"animscriptfunc": 0,
+			"origin": [
+				0.0,
+				0.0,
+				8.0
+			],
+			"angle": 0.0,
+			"forward": [
+				1.0,
+				0.0
+			],
+			"radius": 16.0,
+			"minUseDistSq": 0.0,
+			"overlap": [
+				-1,
+				-1
+			],
+			"links": [
+				[
+					64.0,
+					1,
+					0,
+					0,
+					0,
+					[
+						0,
+						0,
+						0,
+						0,
+						0
+					]
+				]
+			],
+			"dynamic": null
+		},
+		{
+			"type": 1,
+			"spawnflags": 0,
+			"targetname": null,
+			"script_linkName": null,
+			"script_noteworthy": null,
+			"target": null,
+			"animscript": null,
+			"animscriptfunc": 0,
+			"origin": [
+				64.0,
+				0.0,
+				8.0
+			],
+			"angle": 0.0,
+			"forward": [
+				1.0,
+				0.0
+			],
+			"radius": 16.0,
+			"minUseDistSq": 0.0,
+			"overlap": [
+				-1,
+				-1
+			],
+			"links": [
+				[
+					64.0,
+					0,
+					0,
+					0,
+					0,
+					[
+						0,
+						0,
+						0,
+						0,
+						0
+					]
+				],
+				[
+					64.0,
+					2,
+					0,
+					0,
+					0,
+					[
+						0,
+						0,
+						0,
+						0,
+						0
+					]
+				]
+			],
+			"dynamic": null
+		},
+		{
+			"type": 1,
+			"spawnflags": 0,
+			"targetname": null,
+			"script_linkName": null,
+			"script_noteworthy": null,
+			"target": null,
+			"animscript": null,
+			"animscriptfunc": 0,
+			"origin": [
+				128.0,
+				0.0,
+				8.0
+			],
+			"angle": 0.0,
+			"forward": [
+				1.0,
+				0.0
+			],
+			"radius": 16.0,
+			"minUseDistSq": 0.0,
+			"overlap": [
+				-1,
+				-1
+			],
+			"links": [
+				[
+					64.0,
+					1,
+					0,
+					0,
+					0,
+					[
+						0,
+						0,
+						0,
+						0,
+						0
+					]
+				],
+				[
+					64.0,
+					3,
+					0,
+					0,
+					0,
+					[
+						0,
+						0,
+						0,
+						0,
+						0
+					]
+				]
+			],
+			"dynamic": null
+		},
+		{
+			"type": 1,
+			"spawnflags": 0,
+			"targetname": null,
+			"script_linkName": null,
+			"script_noteworthy": null,
+			"target": null,
+			"animscript": null,
+			"animscriptfunc": 0,
+			"origin": [
+				192.0,
+				0.0,
+				8.0
+			],
+			"angle": 0.0,
+			"forward": [
+				1.0,
+				0.0
+			],
+			"radius": 16.0,
+			"minUseDistSq": 0.0,
+			"overlap": [
+				-1,
+				-1
+			],
+			"links": [
+				[
+					64.0,
+					2,
+					0,
+					0,
+					0,
+					[
+						0,
+						0,
+						0,
+						0,
+						0
+					]
+				]
+			],
+			"dynamic": null
+		}
+	],
+	"spare": null,
+	"basenodes": true,
+	"visBytes": 2,
+	"pathVis": "0f0f",
+	"smoothBytes": 0,
+	"smoothCache": null,
+	"nodeTree": [
+		{
+			"axis": 0,
+			"dist": 96.0,
+			"child": [
+				1,
+				2
+			]
+		},
+		{
+			"axis": -1,
+			"dist": 0.0,
+			"nodes": [
+				2,
+				3
+			]
+		},
+		{
+			"axis": -1,
+			"dist": 0.0,
+			"nodes": [
+				0,
+				1
+			]
+		}
+	]
+}

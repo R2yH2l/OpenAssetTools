@@ -105,7 +105,10 @@ public:
     virtual ZoneStreamFillWriteAccessor WriteWithFill(size_t size) = 0;
 
     virtual bool ReusableShouldWrite(void* pPtr, ZoneOutputOffset outputOffset, size_t size, std::type_index type) = 0;
-    virtual void ReusableAddOffset(void* ptr, size_t size, size_t count, size_t blockSize, std::type_index type) = 0;
+    // insertInTemp: whether data written in a temp block gets a pointer in the insert block so that it can be referenced.
+    // The zone loader only inserts one for members that are themselves reusable pointers (see ReusableAddTarget);
+    // inserting one anywhere else shifts the insert block and breaks every offset pointer after it.
+    virtual void ReusableAddOffset(void* ptr, size_t size, size_t count, size_t blockSize, std::type_index type, bool insertInTemp) = 0;
     virtual void MarkFollowing(ZoneOutputOffset offset) = 0;
 
     template<typename T> bool ReusableShouldWrite(T* pPtr, const ZoneOutputOffset outputOffset)
@@ -115,17 +118,34 @@ public:
 
     template<typename T> void ReusableAddOffset(T* ptr)
     {
-        ReusableAddOffset(const_cast<void*>(reinterpret_cast<const void*>(ptr)), sizeof(T), 1, sizeof(T), std::type_index(typeid(T)));
+        ReusableAddOffset(const_cast<void*>(reinterpret_cast<const void*>(ptr)), sizeof(T), 1, sizeof(T), std::type_index(typeid(T)), true);
     }
 
     template<typename T> void ReusableAddOffset(T* ptr, const size_t count)
     {
-        ReusableAddOffset(const_cast<void*>(reinterpret_cast<const void*>(ptr)), sizeof(T), count, sizeof(T), std::type_index(typeid(T)));
+        ReusableAddOffset(const_cast<void*>(reinterpret_cast<const void*>(ptr)), sizeof(T), count, sizeof(T), std::type_index(typeid(T)), true);
     }
 
     template<typename T> void ReusableAddOffset(T* ptr, const size_t blockSize, const size_t count)
     {
-        ReusableAddOffset(const_cast<void*>(reinterpret_cast<const void*>(ptr)), sizeof(T), count, blockSize, std::type_index(typeid(T)));
+        ReusableAddOffset(const_cast<void*>(reinterpret_cast<const void*>(ptr)), sizeof(T), count, blockSize, std::type_index(typeid(T)), true);
+    }
+
+    // Registers data that reusable pointers elsewhere may point at, written through a member that is not itself
+    // a reusable pointer. In a temp block no pointer is inserted for such data when the zone is loaded, so it is not registered there.
+    template<typename T> void ReusableAddTarget(T* ptr)
+    {
+        ReusableAddOffset(const_cast<void*>(reinterpret_cast<const void*>(ptr)), sizeof(T), 1, sizeof(T), std::type_index(typeid(T)), false);
+    }
+
+    template<typename T> void ReusableAddTarget(T* ptr, const size_t count)
+    {
+        ReusableAddOffset(const_cast<void*>(reinterpret_cast<const void*>(ptr)), sizeof(T), count, sizeof(T), std::type_index(typeid(T)), false);
+    }
+
+    template<typename T> void ReusableAddTarget(T* ptr, const size_t blockSize, const size_t count)
+    {
+        ReusableAddOffset(const_cast<void*>(reinterpret_cast<const void*>(ptr)), sizeof(T), count, blockSize, std::type_index(typeid(T)), false);
     }
 
     template<typename T> ZoneOutputOffset Write(T* dst)

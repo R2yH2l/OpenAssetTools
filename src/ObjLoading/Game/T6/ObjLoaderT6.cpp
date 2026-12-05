@@ -23,6 +23,7 @@
 #include "LightDef/LightDefLoaderT6.h"
 #include "Localize/LocalizeLoaderT6.h"
 #include "Maps/ClipMapLoaderT6.h"
+#include "Maps/GameWorldLoaderT6.h"
 #include "Maps/MapEntsLoaderT6.h"
 #include "Material/LoaderMaterialT6.h"
 #include "ObjContainer/IPak/IPak.h"
@@ -403,8 +404,8 @@ namespace T6
             collection.AddAssetCreator(clip_map::CreateLoaderT6(memory, searchPath, zone));
             collection.AddAssetCreator(clip_map::CreatePvsLoaderT6(memory, searchPath, zone));
             // collection.AddAssetCreator(std::make_unique<AssetLoaderComWorld>(memory));
-            // collection.AddAssetCreator(std::make_unique<AssetLoaderGameWorldSp>(memory));
-            // collection.AddAssetCreator(std::make_unique<AssetLoaderGameWorldMp>(memory));
+            collection.AddAssetCreator(game_world::CreateSpLoaderT6(memory, searchPath, zone));
+            collection.AddAssetCreator(game_world::CreateMpLoaderT6(memory, searchPath, zone));
             collection.AddAssetCreator(map_ents::CreateLoaderT6(memory, searchPath));
             // collection.AddAssetCreator(std::make_unique<AssetLoaderGfxWorld>(memory));
             collection.AddAssetCreator(light_def::CreateLoaderT6(memory, searchPath));

@@ -732,7 +732,9 @@ namespace
                 return;
             }
 
-            LINE_STARTF("m_stream->ReusableAddOffset({0}", MakeMemberAccess(info, member, modifier))
+            // Data that is only the target of reusable pointers gets no inserted pointer in temp blocks: the zone loader
+            // (which reads Treyarch's zones correctly) only inserts one for members that are reusable pointers themselves.
+            LINE_STARTF("m_stream->{0}({1}", member->m_is_reusable ? "ReusableAddOffset" : "ReusableAddTarget", MakeMemberAccess(info, member, modifier))
 
             if (writeType == MemberWriteType::ARRAY_POINTER)
             {

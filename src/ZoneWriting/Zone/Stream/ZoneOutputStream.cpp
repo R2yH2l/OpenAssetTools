@@ -262,11 +262,13 @@ namespace
             return true;
         }
 
-        void ReusableAddOffset(void* ptr, const size_t size, const size_t count, const size_t blockSize, std::type_index type) override
+        void ReusableAddOffset(void* ptr, const size_t size, const size_t count, const size_t blockSize, std::type_index type, const bool insertInTemp) override
         {
             assert(!m_block_stack.empty());
 
             const auto inTemp = m_block_stack.top()->m_type == XBlockType::BLOCK_TYPE_TEMP;
+            if (inTemp && !insertInTemp)
+                return;
             auto zoneOffset = inTemp ? InsertPointer() : GetCurrentZonePointer();
             const auto foundEntriesForType = m_reusable_entries.find(type);
             if (foundEntriesForType == m_reusable_entries.end())
